@@ -1,0 +1,22 @@
+name: 'Bump git tag'
+description: 'Automatically creates a git tag for each commit on the main/master branch'
+inputs:
+  main-branch:
+    description: 'The main branch of the repository'
+    required: false
+    default: 'main'
+  dry-run:
+    description: 'If true, the action will not create a tag'
+    required: false
+    default: 'false'
+outputs:
+  tag:
+    description: 'The tag that was created'
+  previous_tag:
+    description: 'The previous tag'
+runs:
+  using: 'docker'
+  image: 'Dockerfile'
+  args:
+    - --main-branch=${{ inputs.main-branch }}
+    - --dry-run=${{ inputs.dry-run }}
