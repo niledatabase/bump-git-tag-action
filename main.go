@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"flag"
+	"fmt"
 	"log"
 	"os"
 	"sort"
@@ -25,7 +26,10 @@ func main() {
 	if githubToken == "" {
 		log.Fatalf("GITHUB_TOKEN is not set")
 	}
-	log.Println(os.Getenv("GITHUB_OUTPUT"))
+	outputFile, err := os.OpenFile(os.Getenv("GITHUB_OUTPUT"), os.O_CREATE|os.O_WRONLY, 0644)
+	if err != nil {
+		log.Fatalf("Failed to open output file: %v", err)
+	}
 
 	// Open the local git repository
 	repo, err := git.PlainOpen(".") // Adjust the path as necessary
@@ -101,6 +105,9 @@ func main() {
 		log.Printf("Dry run: exiting")
 		return
 	}
+
+	fmt.Fprintln(outputFile, "tag="+nextVersion.Original())
+	fmt.Fprintln(outputFile, "previous_tag="+latestVersion.Original())
 }
 
 func getLatestVersion(repo *git.Repository) (*semver.Version, error) {
