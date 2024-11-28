@@ -101,13 +101,13 @@ func main() {
 	log.Printf("Latest version: %s", latestVersion)
 	log.Printf("Next version: %s", nextVersion)
 
+	fmt.Fprintln(outputFile, "tag="+nextVersion.Original())
+	fmt.Fprintln(outputFile, "previous_tag="+latestVersion.Original())
+
 	if *dryRun {
 		log.Printf("Dry run: exiting")
 		return
 	}
-
-	fmt.Fprintln(outputFile, "tag="+nextVersion.Original())
-	fmt.Fprintln(outputFile, "previous_tag="+latestVersion.Original())
 }
 
 func getLatestVersion(repo *git.Repository) (*semver.Version, error) {
