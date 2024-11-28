@@ -42,8 +42,9 @@ func main() {
 
 	err = repo.Fetch(&git.FetchOptions{
 		RefSpecs: []config.RefSpec{"refs/tags/*:refs/tags/*"},
-		Auth: &http.TokenAuth{
-			Token: githubToken,
+		Auth: &http.BasicAuth{
+			Username: "github",
+			Password: githubToken,
 		},
 	})
 	if err != nil && !errors.Is(err, git.NoErrAlreadyUpToDate) {
