@@ -185,6 +185,12 @@ func getLatestPrerelease(repo *git.Repository, version *semver.Version) (*semver
 		}
 
 		if tagVersion.Major() == version.Major() && tagVersion.Minor() == version.Minor() && tagVersion.Prerelease() != "" {
+
+			if latestPrerelease == nil {
+				latestPrerelease = tagVersion
+				return nil
+			}
+
 			if tagVersion.GreaterThan(latestPrerelease) {
 				latestPrerelease = tagVersion
 			}
