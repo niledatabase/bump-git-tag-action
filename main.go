@@ -73,10 +73,10 @@ func main() {
 
 	nextVersion := &semver.Version{}
 	*nextVersion = *latestVersion
-	if headRef.Name().Short() == *mainBranch {
-		v := nextVersion.IncMinor()
-		nextVersion = &v
-	} else {
+
+	v := nextVersion.IncMinor()
+	nextVersion = &v
+	if headRef.Name().Short() != *mainBranch {
 		latestPrerelease, err := getLatestPrerelease(repo, latestVersion)
 		if err != nil {
 			log.Fatalf("Failed to get the latest prerelease: %v", err)
