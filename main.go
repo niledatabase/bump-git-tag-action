@@ -123,6 +123,10 @@ func getLatestVersion(repo *git.Repository) (*semver.Version, error) {
 		return nil, err
 	}
 
+	if len(versions) == 0 {
+		return nil, nil
+	}
+
 	sort.Sort(versions)
 
 	log.Printf("Versions(sorted):")
