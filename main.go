@@ -4,7 +4,6 @@ import (
 	"errors"
 	"flag"
 	"log"
-	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -13,19 +12,12 @@ import (
 	"github.com/go-git/go-git/v5"
 	"github.com/go-git/go-git/v5/config"
 	"github.com/go-git/go-git/v5/plumbing"
-	"github.com/go-git/go-git/v5/plumbing/transport/http"
 )
 
 func main() {
 	dryRun := flag.Bool("dry-run", false, "dry run")
 	mainBranch := flag.String("main-branch", "main", "main branch")
 	flag.Parse()
-
-	// Get the GitHub Actions token from the environment
-	githubToken := os.Getenv("GITHUB_TOKEN")
-	if githubToken == "" {
-		log.Fatalf("GITHUB_TOKEN environment variable is not set")
-	}
 
 	// Open the local git repository
 	repo, err := git.PlainOpen(".") // Adjust the path as necessary
@@ -43,10 +35,6 @@ func main() {
 
 	err = repo.Fetch(&git.FetchOptions{
 		RefSpecs: []config.RefSpec{"refs/tags/*:refs/tags/*"},
-		Auth: &http.BasicAuth{
-			Username: "github", // GitHub Actions uses "github" as the username
-			Password: githubToken,
-		},
 	})
 	if err != nil && !errors.Is(err, git.NoErrAlreadyUpToDate) {
 		log.Fatalf("Failed to fetch tags: %v", err)

@@ -2,11 +2,13 @@ module github.com/niledatabase/bump-git-tag-action
 
 go 1.23.3
 
-require github.com/go-git/go-git/v5 v5.12.0
+require (
+	github.com/Masterminds/semver/v3 v3.3.1
+	github.com/go-git/go-git/v5 v5.12.0
+)
 
 require (
 	dario.cat/mergo v1.0.0 // indirect
-	github.com/Masterminds/semver/v3 v3.3.1 // indirect
 	github.com/Microsoft/go-winio v0.6.1 // indirect
 	github.com/ProtonMail/go-crypto v1.0.0 // indirect
 	github.com/cloudflare/circl v1.3.7 // indirect
