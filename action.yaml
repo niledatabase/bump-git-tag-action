@@ -9,6 +9,10 @@ inputs:
     description: 'If true, the action will not create a tag'
     required: false
     default: 'false'
+  with_v:
+    description: 'If true, the tag will be prefixed with a "v"'
+    required: false
+    default: 'false'
 outputs:
   tag:
     description: 'The tag that was created'
@@ -20,3 +24,4 @@ runs:
   args:
     - --main-branch=${{ inputs.main-branch }}
     - --dry-run=${{ inputs.dry-run }}
+    - --with-v=${{ inputs.with_v }}

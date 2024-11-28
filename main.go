@@ -20,12 +20,18 @@ import (
 func main() {
 	dryRun := flag.Bool("dry-run", false, "dry run")
 	mainBranch := flag.String("main-branch", "main", "main branch")
+	withV := flag.Bool("with-v", false, "with v")
 	flag.Parse()
 
 	githubToken := os.Getenv("GITHUB_TOKEN")
 	if githubToken == "" {
 		log.Fatalf("GITHUB_TOKEN is not set")
 	}
+	gitAuth := &http.BasicAuth{
+		Username: "github",
+		Password: githubToken,
+	}
+
 	outputFile, err := os.OpenFile(os.Getenv("GITHUB_OUTPUT"), os.O_CREATE|os.O_WRONLY, 0644)
 	if err != nil {
 		log.Fatalf("Failed to open output file: %v", err)
@@ -47,10 +53,7 @@ func main() {
 
 	err = repo.Fetch(&git.FetchOptions{
 		RefSpecs: []config.RefSpec{"refs/tags/*:refs/tags/*"},
-		Auth: &http.BasicAuth{
-			Username: "github",
-			Password: githubToken,
-		},
+		Auth:     gitAuth,
 	})
 	if err != nil && !errors.Is(err, git.NoErrAlreadyUpToDate) {
 		log.Fatalf("Failed to fetch tags: %v", err)
@@ -107,6 +110,28 @@ func main() {
 	if *dryRun {
 		log.Printf("Dry run: exiting")
 		return
+	}
+
+	// Create a new tag
+	tagName := nextVersion.String()
+	if *withV {
+		tagName = "v" + tagName
+	}
+
+	tag := plumbing.NewHashReference(plumbing.ReferenceName("refs/tags/"+tagName), headRef.Hash())
+	if err = repo.Storer.SetReference(tag); err != nil {
+		log.Fatalf("Failed to create tag: %v", err)
+	}
+	log.Printf("Created new tag: %s\n", tagName)
+
+	err = repo.Push(&git.PushOptions{
+		RefSpecs: []config.RefSpec{
+			config.RefSpec("refs/tags/" + tagName + ":refs/tags/" + tagName),
+		},
+		Auth: gitAuth,
+	})
+	if err != nil && !errors.Is(err, git.NoErrAlreadyUpToDate) {
+		log.Fatalf("failed to push tag to remote: %v", err)
 	}
 }
 
