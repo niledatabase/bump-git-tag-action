@@ -25,6 +25,7 @@ func main() {
 	if githubToken == "" {
 		log.Fatalf("GITHUB_TOKEN is not set")
 	}
+	log.Println(os.Getenv("GITHUB_OUTPUT"))
 
 	// Open the local git repository
 	repo, err := git.PlainOpen(".") // Adjust the path as necessary
