@@ -15,9 +15,11 @@ inputs:
     default: 'false'
 outputs:
   tag:
-    description: 'The tag that was created'
-  previous_tag:
-    description: 'The previous tag'
+    description: 'The tag that was created (or would be created when using dry-run)'
+  latest_tag:
+    description: 'The latest tag, including pre-releases'
+  latest_minor_tag:
+    description: 'The latest minor tag, including pre-releases'
 runs:
   using: 'docker'
   image: 'Dockerfile'

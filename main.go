@@ -14,6 +14,7 @@ import (
 	"github.com/go-git/go-git/v5"
 	"github.com/go-git/go-git/v5/config"
 	"github.com/go-git/go-git/v5/plumbing"
+	"github.com/go-git/go-git/v5/plumbing/storer"
 	"github.com/go-git/go-git/v5/plumbing/transport/http"
 )
 
@@ -59,53 +60,23 @@ func main() {
 		log.Fatalf("Failed to fetch tags: %v", err)
 	}
 
-	latestVersion, err := getLatestVersion(repo)
+	semverTags, err := getSemverTags(repo)
 	if err != nil {
-		log.Fatalf("Failed to get the latest version: %v", err)
+		log.Fatalf("failed to get semver tags: %v", err)
 	}
 
-	if latestVersion == nil {
-		latestVersion, err = semver.NewVersion("0.0.0")
-		if err != nil {
-			log.Fatalf("Failed to parse the latest version: %v", err)
-		}
-	}
-
-	nextVersion := &semver.Version{}
-	*nextVersion = *latestVersion
-
-	v := nextVersion.IncMinor()
-	nextVersion = &v
-	if headRef.Name().Short() != *mainBranch {
-		latestPrerelease, err := getLatestPrerelease(repo, latestVersion)
-		if err != nil {
-			log.Fatalf("Failed to get the latest prerelease: %v", err)
-		}
-		if latestPrerelease == nil {
-			v, err := nextVersion.SetPrerelease("beta.0")
-			if err != nil {
-				log.Fatalf("Failed to set the prerelease: %v", err)
-			}
-			nextVersion = &v
-		} else {
-			currentPrereleaseNumber, err := strconv.Atoi(strings.TrimPrefix(latestPrerelease.Prerelease(), "beta."))
-			if err != nil {
-				log.Fatalf("Failed to parse the current prerelease number: %v", err)
-			}
-
-			v, err := nextVersion.SetPrerelease("beta." + strconv.Itoa(currentPrereleaseNumber+1))
-			if err != nil {
-				log.Fatalf("Failed to set the prerelease: %v", err)
-			}
-			nextVersion = &v
-		}
+	nextVersion, latestVersion, latestMinorVersion, err := findVersions(semverTags, headRef.Name().Short() == *mainBranch)
+	if err != nil {
+		log.Fatalf("failed to find versions: %v", err)
 	}
 
 	log.Printf("Latest version: %s", latestVersion)
+	log.Printf("Latest minor version: %s", latestMinorVersion)
 	log.Printf("Next version: %s", nextVersion)
 
 	fmt.Fprintln(outputFile, "tag="+nextVersion.Original())
-	fmt.Fprintln(outputFile, "previous_tag="+latestVersion.Original())
+	fmt.Fprintln(outputFile, "latest_tag="+latestVersion.Original())
+	fmt.Fprintln(outputFile, "latest_minor_tag="+latestMinorVersion.Original())
 
 	if *dryRun {
 		log.Printf("Dry run: exiting")
@@ -135,7 +106,11 @@ func main() {
 	}
 }
 
-func getLatestVersion(repo *git.Repository) (*semver.Version, error) {
+type TagSource interface {
+	Tags() (storer.ReferenceIter, error)
+}
+
+func getSemverTags(repo TagSource) (semver.Collection, error) {
 	iter, err := repo.Tags()
 	if err != nil {
 		return nil, err
@@ -146,7 +121,7 @@ func getLatestVersion(repo *git.Repository) (*semver.Version, error) {
 		version, err := semver.NewVersion(ref.Name().Short())
 		if err != nil {
 			log.Printf("Failed to parse tag %s: %v. Ignoring.", ref.Name().Short(), err)
-			return err
+			return nil
 		}
 
 		versions = append(versions, version)
@@ -156,51 +131,90 @@ func getLatestVersion(repo *git.Repository) (*semver.Version, error) {
 		return nil, err
 	}
 
+	sort.Sort(versions)
+
+	log.Printf("Found semver tags(sorted):")
+	for _, v := range versions {
+		log.Printf("Version: %s", v.Original())
+	}
+
+	return versions, nil
+}
+
+func findVersions(existingVersions semver.Collection, prerelease bool) (nextVersion, latestVersion, latestMinorVersion *semver.Version, err error) {
+	if len(existingVersions) == 0 {
+		if prerelease {
+			return semver.MustParse("0.0.0-beta.0"), nil, nil, nil
+		}
+		return semver.MustParse("0.0.0"), nil, nil, nil
+	}
+
+	// Get latest minor version that is not a prerelease
+	for i := len(existingVersions) - 1; i >= 0; i-- {
+		if existingVersions[i].Prerelease() == "" {
+			latestMinorVersion = existingVersions[i]
+			break
+		}
+	}
+
+	nextVersion, err = getNextVersion(latestMinorVersion, existingVersions, prerelease)
+	if err != nil {
+		return nil, nil, nil, fmt.Errorf("failed to get the next version: %w", err)
+	}
+
+	return nextVersion, existingVersions[len(existingVersions)-1], latestMinorVersion, nil
+}
+
+func getLatestPrereleaseForVersion(tags semver.Collection, version *semver.Version) (*semver.Version, error) {
+	var versions semver.Collection
+	for _, v := range tags {
+		if v.Major() == version.Major() && v.Minor() == version.Minor() {
+			versions = append(versions, v)
+		}
+	}
+
 	if len(versions) == 0 {
 		return nil, nil
 	}
 
 	sort.Sort(versions)
 
-	log.Printf("Versions(sorted):")
-	for _, v := range versions {
-		log.Printf("Version: %s", v.Original())
-	}
-
 	return versions[len(versions)-1], nil
 }
 
-func getLatestPrerelease(repo *git.Repository, version *semver.Version) (*semver.Version, error) {
-	iter, err := repo.Tags()
-	if err != nil {
-		return nil, err
+func getNextVersion(latestMinorVersion *semver.Version, tags semver.Collection, prerelease bool) (*semver.Version, error) {
+	var nextMinorVersion *semver.Version
+	if latestMinorVersion == nil {
+		nextMinorVersion = semver.MustParse("0.0.0")
+	} else {
+		v := semver.MustParse(latestMinorVersion.String()).IncMinor()
+		nextMinorVersion = &v
 	}
 
-	var latestPrerelease *semver.Version
-	err = iter.ForEach(func(ref *plumbing.Reference) error {
-		tagVersion, err := semver.NewVersion(ref.Name().Short())
+	if prerelease {
+		latestPrerelease, err := getLatestPrereleaseForVersion(tags, nextMinorVersion)
 		if err != nil {
-			log.Printf("Failed to parse tag %s: %v. Ignoring.", ref.Name().Short(), err)
-			return err
+			return nil, fmt.Errorf("failed to get the latest prerelease: %w", err)
 		}
-
-		if tagVersion.Major() == version.Major() && tagVersion.Minor() == version.Minor() && tagVersion.Prerelease() != "" {
-
-			if latestPrerelease == nil {
-				latestPrerelease = tagVersion
-				return nil
+		if latestPrerelease == nil {
+			v, err := nextMinorVersion.SetPrerelease("beta.0")
+			if err != nil {
+				return nil, fmt.Errorf("failed to set the prerelease: %w", err)
+			}
+			nextMinorVersion = &v
+		} else {
+			currentPrereleaseNumber, err := strconv.Atoi(strings.TrimPrefix(latestPrerelease.Prerelease(), "beta."))
+			if err != nil {
+				return nil, fmt.Errorf("failed to parse the current prerelease number: %w", err)
 			}
 
-			if tagVersion.GreaterThan(latestPrerelease) {
-				latestPrerelease = tagVersion
+			v, err := nextMinorVersion.SetPrerelease("beta." + strconv.Itoa(currentPrereleaseNumber+1))
+			if err != nil {
+				return nil, fmt.Errorf("failed to set the prerelease: %w", err)
 			}
+			nextMinorVersion = &v
 		}
-
-		return nil
-	})
-	if err != nil {
-		return nil, err
 	}
 
-	return latestPrerelease, nil
+	return nextMinorVersion, nil
 }
