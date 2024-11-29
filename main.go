@@ -65,7 +65,11 @@ func main() {
 		log.Fatalf("failed to get semver tags: %v", err)
 	}
 
-	nextVersion, latestVersion, latestMinorVersion, err := findVersions(semverTags, headRef.Name().Short() == *mainBranch)
+	isMainBranch := headRef.Name().Short() == *mainBranch
+	if isMainBranch {
+		log.Printf("Detected non-main branch '%s', creating a prerelease tag", headRef.Name().Short())
+	}
+	nextVersion, latestVersion, latestMinorVersion, err := findVersions(semverTags, !isMainBranch)
 	if err != nil {
 		log.Fatalf("failed to find versions: %v", err)
 	}
