@@ -74,23 +74,23 @@ func main() {
 		log.Fatalf("failed to find versions: %v", err)
 	}
 
+	// Create a new tag
+	tagName := nextVersion.String()
+	if *withV {
+		tagName = "v" + tagName
+	}
+
 	log.Printf("Latest version: %s", latestVersion)
 	log.Printf("Latest minor version: %s", latestMinorVersion)
-	log.Printf("Next version: %s", nextVersion)
+	log.Printf("Next version: %s", tagName)
 
-	fmt.Fprintln(outputFile, "tag="+nextVersion.Original())
+	fmt.Fprintln(outputFile, "tag="+tagName)
 	fmt.Fprintln(outputFile, "latest_tag="+latestVersion.Original())
 	fmt.Fprintln(outputFile, "latest_minor_tag="+latestMinorVersion.Original())
 
 	if *dryRun {
 		log.Printf("Dry run: exiting")
 		return
-	}
-
-	// Create a new tag
-	tagName := nextVersion.String()
-	if *withV {
-		tagName = "v" + tagName
 	}
 
 	tag := plumbing.NewHashReference(plumbing.ReferenceName("refs/tags/"+tagName), headRef.Hash())
