@@ -1,4 +1,4 @@
-FROM docker.io/library/golang:1.23-bookworm
+FROM docker.io/library/golang:1.23-alpine
 
 COPY ./main.go ./go.mod ./go.sum ./
 
