@@ -85,8 +85,12 @@ func main() {
 	log.Printf("Next version: %s", tagName)
 
 	fmt.Fprintln(outputFile, "tag="+tagName)
-	fmt.Fprintln(outputFile, "latest_tag="+latestVersion.Original())
-	fmt.Fprintln(outputFile, "latest_minor_tag="+latestMinorVersion.Original())
+	if latestVersion != nil {
+		fmt.Fprintln(outputFile, "latest_tag="+latestVersion.Original())
+	}
+	if latestMinorVersion != nil {
+		fmt.Fprintln(outputFile, "latest_minor_tag="+latestMinorVersion.Original())
+	}
 
 	if *dryRun {
 		log.Printf("Dry run: exiting")
